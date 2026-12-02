@@ -13,7 +13,7 @@ export default /** @version 1.6.1 */
 		this.transferToken     = '';
 		// token to initialize session - either from parameter, URL or as access token
 		this.redirectToken     = options.tt || this._getGet('redirect_token') || options.at;
-		this.defaultSuccessUrl = 'http://www.visit-x.net/';
+		this.defaultSuccessUrl = 'https://www.visit-x.net/';
 
 		this.setUrls(urls);
 		this.setOptions(options);
