@@ -445,6 +445,61 @@ describe('Modalbox JS API Test', function() {
 		});
 	});
 
+	/** VX1V2-3471: only the payment iframe/tab may send commands, redirects only to http(s) */
+	describe('postMessage sender check', function() {
+		var baseUrl = 'https://ph.vxpayment.x/';
+		var paymentWin = {};
+		var otherWin = {};
+		var win, modalbox;
+
+		beforeEach(function() {
+			win = {};
+			win.location = {};
+			win.location.search = '';
+			win.location.href = 'https://lp.example.x/start';
+			win.parent = {};
+			win.parent.document = {};
+			win.parent.document.body = { clientWidth: 1000 };
+
+			modalbox = new ModalboxPayment(baseUrl, win, options);
+			modalbox.contentWindow = paymentWin;
+		});
+
+		function send(type, source, origin) {
+			modalbox._messageHandler({ data: JSON.stringify({ type: type }), source: source, origin: origin });
+		}
+
+		it('accepts a redirect to https from the payment iframe', function() {
+			send('redirect:https://www.visit-x.net/?a=1', paymentWin, 'https://ph.vxpayment.x');
+			expect(win.location.href).toBe('https://www.visit-x.net/?a=1');
+		});
+		it('accepts messages from the payment tab', function() {
+			modalbox.contentWindow = undefined;
+			modalbox.tab = paymentWin;
+			send('transfer_token:tok', paymentWin, 'https://ph.vxpayment.x');
+			expect(modalbox.transferToken).toBe('tok');
+		});
+		it('ignores a javascript: redirect even from the payment iframe', function() {
+			send('redirect:javascript:alert(1)', paymentWin, 'https://ph.vxpayment.x');
+			expect(win.location.href).toBe('https://lp.example.x/start');
+		});
+		it('ignores messages from another window', function() {
+			send('redirect:https://evil.example/', otherWin, 'https://ph.vxpayment.x');
+			send('transfer_token:evil', otherWin, 'https://ph.vxpayment.x');
+			expect(win.location.href).toBe('https://lp.example.x/start');
+			expect(modalbox.transferToken).toBe('');
+		});
+		it('ignores messages from another origin', function() {
+			send('redirect:https://evil.example/', paymentWin, 'https://evil.example');
+			expect(win.location.href).toBe('https://lp.example.x/start');
+		});
+		it('ignores messages without a source', function() {
+			modalbox.contentWindow = undefined;
+			send('transfer_token:evil', null, 'https://ph.vxpayment.x');
+			expect(modalbox.transferToken).toBe('');
+		});
+	});
+
 	/** specials for calling Paytour on LPs */
 	describe('common public methods: init, tryRestore, initPaytour', function() {
 		//var msgObject = modalbox._parseMessage(evt.data);

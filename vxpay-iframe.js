@@ -219,6 +219,11 @@
 		var res = null;
 		var modalbox = this;
 
+		// only our payment iframe or tab may control the modalbox (VX1V2-3471)
+		if (!modalbox._isPaymentMessage(evt)) {
+			return;
+		}
+
 		// serialized data?
 		var msgObject = modalbox._parseMessage(evt.data);
 
@@ -315,7 +320,12 @@
 		}
 		// catch transfer_token
 		else if ((res = msgObject.type.match(/^redirect:(.*)/))) {
-			modalbox.window.location.href = res[1];
+			var target = new window.URL(res[1], modalbox.window.location.href);
+
+			// never navigate to javascript:, data: and the like (VX1V2-3471)
+			if (target.protocol === 'https:' || target.protocol === 'http:') {
+				modalbox.window.location.href = target.href;
+			}
 		}
 		// catch transfer_token
 		else if ((res = msgObject.type.match(/^transfer_token:(.*)/))) {
@@ -339,6 +349,18 @@
 		else if (msgObject.type === 'modalbox-signup') {
 			modalbox._trigger('signup');
 		}
+	};
+
+	/**
+	 * Is the message sent by our payment iframe or tab, from the origin of baseUrl?
+	 * @param evt
+	 * @returns {boolean}
+	 */
+	ModalboxPayment.prototype._isPaymentMessage = function (evt) {
+		// the tab check is needed for the tab flow
+		var fromPayment = !!evt.source && (evt.source === this.contentWindow || evt.source === this.tab);
+
+		return fromPayment && evt.origin === new window.URL(this.baseUrl, this.window.location.href).origin;
 	};
 
 	ModalboxPayment.prototype._parseMessage = function (evtData) {
