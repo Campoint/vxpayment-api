@@ -357,10 +357,14 @@
 	 * @returns {boolean}
 	 */
 	ModalboxPayment.prototype._isPaymentMessage = function (evt) {
-		// the tab check is needed for the tab flow
-		var fromPayment = !!evt.source && (evt.source === this.contentWindow || evt.source === this.tab);
+		// tab and iframe can both be open: a tab replaces contentWindow while the iframe may still answer
+		var iframeWindow = this.iframe ? this.iframe.contentWindow : null;
+		var fromPayment  = !!evt.source &&
+			(evt.source === this.contentWindow || evt.source === this.tab || evt.source === iframeWindow);
+		// resolve baseUrl like iframe.src and window.open do: against the document base (<base href>)
+		var documentBase = (this.window.document && this.window.document.baseURI) || this.window.location.href;
 
-		return fromPayment && evt.origin === new window.URL(this.baseUrl, this.window.location.href).origin;
+		return fromPayment && evt.origin === new window.URL(this.baseUrl, documentBase).origin;
 	};
 
 	ModalboxPayment.prototype._parseMessage = function (evtData) {

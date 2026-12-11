@@ -493,6 +493,20 @@ describe('Modalbox JS API Test', function() {
 			send('redirect:https://evil.example/', paymentWin, 'https://evil.example');
 			expect(win.location.href).toBe('https://lp.example.x/start');
 		});
+		it('accepts the iframe reply after a tab was opened', function() {
+			var iframeWin = {};
+			modalbox.iframe = { contentWindow: iframeWin };
+			modalbox.tab = paymentWin;
+			modalbox.contentWindow = paymentWin;
+			send('redirect:https://www.visit-x.net/', iframeWin, 'https://ph.vxpayment.x');
+			expect(win.location.href).toBe('https://www.visit-x.net/');
+		});
+		it('resolves a relative baseUrl against the document base', function() {
+			modalbox.baseUrl = '/VXPAY/';
+			win.document = { baseURI: 'https://ph.vxpayment.x/lp/' };
+			send('redirect:https://www.visit-x.net/', paymentWin, 'https://ph.vxpayment.x');
+			expect(win.location.href).toBe('https://www.visit-x.net/');
+		});
 		it('ignores messages without a source', function() {
 			modalbox.contentWindow = undefined;
 			send('transfer_token:evil', null, 'https://ph.vxpayment.x');
