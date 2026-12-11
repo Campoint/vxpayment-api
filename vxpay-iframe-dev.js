@@ -349,7 +349,7 @@
 
 }));
 /* jshint ignore:end */
-/** @version 1.6.2 */
+/** @version 1.6.3 */
 /*jshint strict:false */
 
 (function(window) {
@@ -570,6 +570,11 @@
 		var res = null;
 		var modalbox = this;
 
+		// only our payment iframe or tab may control the modalbox (VX1V2-3471)
+		if (!modalbox._isPaymentMessage(evt)) {
+			return;
+		}
+
 		// serialized data?
 		var msgObject = modalbox._parseMessage(evt.data);
 
@@ -666,7 +671,12 @@
 		}
 		// catch transfer_token
 		else if ((res = msgObject.type.match(/^redirect:(.*)/))) {
-			modalbox.window.location.href = res[1];
+			var target = new window.URL(res[1], modalbox.window.location.href);
+
+			// never navigate to javascript:, data: and the like (VX1V2-3471)
+			if (target.protocol === 'https:' || target.protocol === 'http:') {
+				modalbox.window.location.href = target.href;
+			}
 		}
 		// catch transfer_token
 		else if ((res = msgObject.type.match(/^transfer_token:(.*)/))) {
@@ -690,6 +700,22 @@
 		else if (msgObject.type === 'modalbox-signup') {
 			modalbox._trigger('signup');
 		}
+	};
+
+	/**
+	 * Is the message sent by our payment iframe or tab, from the origin of baseUrl?
+	 * @param evt
+	 * @returns {boolean}
+	 */
+	ModalboxPayment.prototype._isPaymentMessage = function (evt) {
+		// tab and iframe can both be open: a tab replaces contentWindow while the iframe may still answer
+		var iframeWindow = this.iframe ? this.iframe.contentWindow : null;
+		var fromPayment  = !!evt.source &&
+			(evt.source === this.contentWindow || evt.source === this.tab || evt.source === iframeWindow);
+		// resolve baseUrl like iframe.src and window.open do: against the document base (<base href>)
+		var documentBase = (this.window.document && this.window.document.baseURI) || this.window.location.href;
+
+		return fromPayment && evt.origin === new window.URL(this.baseUrl, documentBase).origin;
 	};
 
 	ModalboxPayment.prototype._parseMessage = function (evtData) {
